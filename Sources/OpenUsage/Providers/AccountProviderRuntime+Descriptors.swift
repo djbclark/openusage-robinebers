@@ -74,21 +74,6 @@ extension AccountProviderRuntime {
                 .values(key: "credits", provider: provider, title: "Credits", metricLabel: "Individual Credits", valueWord: "left")
                     .exportingLimit("credits", kind: .balance, unit: "usd", source: .value(kind: .dollars))
             ]
-        case .antigravity:
-            [
-                .percent(key: "geminiPro", provider: provider, title: "Gemini 5h",
-                         metricLabel: AntigravityMetric.sessionLabel, sessionStartSignal: .zeroUsage)
-                    .exportingLimit("geminiSession", unit: "percent"),
-                .percent(key: "geminiWeekly", provider: provider, title: "Gemini", metricLabel: AntigravityMetric.weeklyLabel)
-                    .exportingLimit("geminiWeekly", unit: "percent"),
-                .percent(key: "argonWeekly", provider: provider, title: "Argon", metricLabel: AntigravityMetric.argonWeeklyLabel)
-                    .exportingLimit("argonWeekly", unit: "percent"),
-                .percent(key: "claude", provider: provider, title: "Claude 5h",
-                         metricLabel: AntigravityMetric.claudeLabel, sessionStartSignal: .zeroUsage)
-                    .exportingLimit("nonGeminiSession", unit: "percent"),
-                .percent(key: "claudeWeekly", provider: provider, title: "Claude", metricLabel: AntigravityMetric.claudeWeeklyLabel)
-                    .exportingLimit("nonGeminiWeekly", unit: "percent")
-            ]
         case .copilot where account.organization != nil:
             [
                 .values(key: "orgCredits", provider: provider, title: "Org Credits")
@@ -120,7 +105,9 @@ extension AccountProviderRuntime {
             [
                 .percent(key: "weekly", provider: provider, title: "Weekly", metricLabel: "Weekly limit")
                     .exportingLimit("weekly", unit: "percent"),
-                .badge(key: "payAsYouGo", provider: provider, title: "Extra Usage", metricLabel: "Pay as you go")
+                // The badge holds the amount and the descriptor its word. The label differs from the one saved
+                // readings carried with "cap" in the text, so those never show it twice.
+                .badge(key: "payAsYouGo", provider: provider, title: "Extra Usage", metricLabel: "Pay-as-you-go cap", valueWord: "cap")
             ]
         case .muse:
             [
@@ -142,7 +129,7 @@ extension AccountProviderRuntime {
                 .history(key: "today", provider: provider, .window(.today, .usageValue, then: .tokens)),
                 .history(key: "yesterday", provider: provider, .window(.yesterday, .usageValue, then: .tokens)),
                 .history(key: "last30", provider: provider, .window(.lastDays(30), .usageValue, then: .tokens)),
-                .history(key: "requests", provider: provider, .measure("Requests", .requests, over: .lastDays(30)))
+                .history(key: "requests", provider: provider, title: "Requests", .measure(.requests, over: .lastDays(30)))
             ]
         case .opencodeGo:
             [

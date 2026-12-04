@@ -12,7 +12,6 @@ enum ProviderKind: String, Codable, CaseIterable, Sendable {
     case codex
     case cursor
     case amp
-    case antigravity
     case copilot
     case devin
     case grok
@@ -28,7 +27,6 @@ enum ProviderKind: String, Codable, CaseIterable, Sendable {
         case .codex: "ChatGPT"
         case .cursor: "Cursor"
         case .amp: "Amp"
-        case .antigravity: "Antigravity"
         case .copilot: "Copilot"
         case .devin: "Devin"
         case .grok: "Grok"
@@ -40,6 +38,18 @@ enum ProviderKind: String, Codable, CaseIterable, Sendable {
         }
     }
 
+    /// Stored in English; `accountName(_:)` shows it in the app's language.
+    var defaultAccountName: String { "\(displayName) Account" }
+
+    func accountName(_ label: String) -> String {
+        String(localized: accountNameResource(label))
+    }
+
+    /// For a message that also goes to the log, which then names the account in English.
+    func accountNameResource(_ label: String) -> LocalizedStringResource {
+        label == defaultAccountName ? "\(displayName) Account" : "\(label)"
+    }
+
     var links: [ProviderLink] {
         switch self {
         case .claude: [.init(label: "Status Page", url: URL(string: "https://status.claude.com/")!),
@@ -49,7 +59,6 @@ enum ProviderKind: String, Codable, CaseIterable, Sendable {
         case .cursor: [.init(label: "Status Page", url: URL(string: "https://status.cursor.com/")!),
                        .init(label: "Usage Dashboard", url: URL(string: "https://www.cursor.com/dashboard")!)]
         case .amp: [.init(label: "Usage Dashboard", url: URL(string: "https://ampcode.com/settings")!)]
-        case .antigravity: []
         case .copilot: [.init(label: "Status Page", url: URL(string: "https://www.githubstatus.com/")!),
                         .init(label: "Usage Dashboard", url: URL(string: "https://github.com/settings/billing")!)]
         case .devin: [.init(label: "Usage Dashboard", url: URL(string: "https://app.devin.ai/settings/plans")!)]
@@ -69,7 +78,7 @@ enum ProviderKind: String, Codable, CaseIterable, Sendable {
 
     var authMethods: [ProviderAuthMethod] {
         switch self {
-        case .claude, .codex, .cursor, .amp, .antigravity, .devin, .grok, .muse, .opencodeGo: [.oauth]
+        case .claude, .codex, .cursor, .amp, .devin, .grok, .muse, .opencodeGo: [.oauth]
         case .copilot: [.oauth, .organizationToken]
         case .ollama: [.apiKey(keyPage: URL(string: "https://ollama.com/settings/keys")!)]
         case .openrouter: [.apiKey(keyPage: URL(string: "https://openrouter.ai/settings/management-keys")!)]

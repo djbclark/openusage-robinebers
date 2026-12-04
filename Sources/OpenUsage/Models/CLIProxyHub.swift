@@ -1,7 +1,7 @@
 import Foundation
 
 /// A CLIProxyAPI server the user connected with its management key. The hub owns its list of logins;
-/// each supported login is mirrored as an ordinary Claude, ChatGPT, Antigravity, Devin, or Grok account
+/// each supported login is mirrored as an ordinary Claude, ChatGPT, Devin, or Grok account
 /// that carries a `HubLink`.
 struct CLIProxyHub: Codable, Identifiable, Hashable, Sendable {
     /// The bundled mark (`ProviderIcons/cliproxyapi.svg`) on the hub's row and on its accounts' badge.
@@ -9,7 +9,7 @@ struct CLIProxyHub: Codable, Identifiable, Hashable, Sendable {
     /// The hub's off switch: while false, Add Account offers no hub, and a stored hub or an account's hub
     /// link reads no key and sends nothing.
     static let isEnabled = true
-    static let offMessage = "CLIProxyAPI hubs are turned off in this version of OpenUsage."
+    static var offMessage: LocalizedStringResource { "CLIProxyAPI hubs are turned off in this version of OpenUsage." }
 
     let id: UUID
     let url: URL
@@ -150,7 +150,6 @@ struct HubLogin: Equatable, Sendable {
         return switch provider {
         case "claude": .claude
         case "codex": .codex
-        case "antigravity": .antigravity
         case "devin": .devin
         case "xai": .grok
         default: nil

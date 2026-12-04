@@ -90,7 +90,7 @@ final class AccountProviderRuntime: ProviderRuntime {
             items = expiries.map { ResetItem(kind: .full, expiresAt: $0, claim: .codexCredit($0)) }
         case .zai:
             items = ZAIResetsMapper.items(unexpiredZAIResets ?? [])
-        case .cursor, .amp, .antigravity, .copilot, .devin, .grok, .muse, .ollama, .opencodeGo, .openrouter:
+        case .cursor, .amp, .copilot, .devin, .grok, .muse, .ollama, .opencodeGo, .openrouter:
             return nil
         }
         return ResetClaimService(accountID: account.cardID, items: items, claimReset: { [self] claim, requestID in
@@ -106,7 +106,7 @@ final class AccountProviderRuntime: ProviderRuntime {
         switch account.kind {
         case .claude: restoreClaude(snapshot)
         case .muse: museLastKnown = snapshot.lines
-        case .codex, .cursor, .amp, .antigravity, .copilot, .devin, .grok, .ollama, .opencodeGo, .openrouter, .zai: break
+        case .codex, .cursor, .amp, .copilot, .devin, .grok, .ollama, .opencodeGo, .openrouter, .zai: break
         }
     }
 
@@ -140,10 +140,11 @@ final class AccountProviderRuntime: ProviderRuntime {
         if let hub = account.hub {
             return HubRefusal.noToken.error(host: hub.host, upstream: nil)
         }
-        return switch account.authMethod {
-        case .oauth: .signInExpired(account.kind)
-        case .apiKey: .keyRejected("\(account.kind.displayName) rejected the API key.")
-        case .organizationToken: .keyRejected("GitHub rejected the token.")
+        // Each message is returned on its own: some compilers list only the first literal of a switch expression.
+        switch account.authMethod {
+        case .oauth: return .signInExpired(account.kind)
+        case .apiKey: return .keyRejected("\(account.kind.displayName) rejected the API key.")
+        case .organizationToken: return .keyRejected("GitHub rejected the token.")
         }
     }
 
@@ -154,7 +155,6 @@ final class AccountProviderRuntime: ProviderRuntime {
             case .codex: try await refreshCodex(credential)
             case .cursor: try await refreshCursor(credential)
             case .amp: try await refreshAmp(credential)
-            case .antigravity: try await refreshAntigravity(credential)
             case .copilot: try await refreshCopilot(credential)
             case .devin: try await refreshDevin(credential)
             case .grok: try await refreshGrok(credential)
@@ -180,7 +180,7 @@ final class AccountProviderRuntime: ProviderRuntime {
             return try await renewedTokens(tokens, grant: grant)
         } catch let error where expiresAt > now() {
             holdEarlyRenewal(after: error)
-            AppLog.warn(.auth, "\(account.cardID) early token renewal failed; keeping the current token: \(error.localizedDescription)")
+            AppLog.warn(.auth, "\(account.cardID) early token renewal failed; keeping the current token: \(error.logDescription)")
             return tokens
         }
     }
@@ -308,37 +308,6 @@ final class AccountProviderRuntime: ProviderRuntime {
         return try await cursorUsage(usage, client: client, accessToken: tokens.accessToken)
     }
 
-    /// Antigravity's usage read with the sign-in renewed once on a 401, the way `authorizedRead` does it
-    /// for one response: a second 401 is the expired sign-in.
-    private func refreshAntigravity(_ credential: AccountCredential) async throws -> ProviderUsage {
-        let tokens = try await freshTokens(credential, grant: AntigravityLogin.refresh)
-        do {
-            return try await antigravityUsage(token: tokens.accessToken)
-        } catch is AntigravityUsageClient.TokenRefused {
-            AppLog.debug(.auth, "\(account.cardID) usage read unauthorized; renewing the sign-in once")
-            let renewed = try await renewedTokens(tokens, grant: AntigravityLogin.refresh)
-            do {
-                return try await antigravityUsage(token: renewed.accessToken)
-            } catch is AntigravityUsageClient.TokenRefused {
-                throw ProviderError.signInExpired(.antigravity)
-            }
-        }
-    }
-
-    private func antigravityUsage(token: String) async throws -> ProviderUsage {
-        let client = AntigravityUsageClient(http: http)
-        if planBodyRead.isDue(at: now()), let codeAssist = try? await client.loadCodeAssist(token: token) {
-            planBodyRead.record(codeAssist, at: now())
-        }
-        let codeAssist = planBodyRead.value
-        let bodies = try await client.quotaSummary(
-            token: token,
-            project: codeAssist.flatMap(AntigravityUsageMapper.parseProject)
-        )
-        guard let lines = AntigravityUsageMapper.parseQuotaSummaries(bodies) else { throw ProviderError.invalidResponse }
-        return ProviderUsage(plan: codeAssist.flatMap(AntigravityUsageMapper.parseLoadCodeAssistPlan), lines: lines)
-    }
-
     private func refreshOllama(_ credential: AccountCredential) async throws -> ProviderUsage {
         guard case .apiKey(let key) = credential else { throw ProviderError.invalidResponse }
         let client = OllamaUsageClient(http: http)
@@ -378,7 +347,7 @@ final class AccountProviderRuntime: ProviderRuntime {
                 try ProviderError.requireSuccess(status, kind: .opencodeGo)
                 plan = try OpenCodeUsageMapper.plan(goStatus: status.body)
             } catch {
-                AppLog.warn(LogTag.plugin("opencode"), "plan lookup failed; retrying in an hour: \(error.localizedDescription)")
+                AppLog.warn(LogTag.plugin("opencode"), "plan lookup failed; retrying in an hour: \(error.logDescription)")
             }
             planRead = SecondaryRead()
             planRead.record(plan, at: now())
@@ -453,7 +422,7 @@ final class AccountProviderRuntime: ProviderRuntime {
         do {
             try await replaceCredential(.oauth(tokens))
         } catch {
-            AppLog.error(.auth, "\(account.cardID) couldn't save the renewed sign-in; keeping it and retrying: \(error.localizedDescription)")
+            AppLog.error(.auth, "\(account.cardID) couldn't save the renewed sign-in; keeping it and retrying: \(error.logDescription)")
         }
     }
 
